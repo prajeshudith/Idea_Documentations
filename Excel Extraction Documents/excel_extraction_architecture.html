@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Enterprise Excel Intelligence Engine — Architectural Blueprint</title>
+<style>
+  :root {
+    --bg: #0d0f12;
+    --bg2: #13161b;
+    --bg3: #1a1e26;
+    --bg4: #222834;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e2e6f0;
+    --text2: #9aa3b8;
+    --text3: #606880;
+    --accent: #4f8ef7;
+    --accent2: #7c5cf5;
+    --green: #2dd4a0;
+    --amber: #f5a623;
+    --red: #f06060;
+    --teal: #38c9d0;
+    --pink: #e06cb0;
+    --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.75;
+    padding: 0;
+  }
+  .cover {
+    background: linear-gradient(135deg, #0d0f12 0%, #0f1520 40%, #121a2e 100%);
+    border-bottom: 1px solid var(--border2);
+    padding: 72px 60px 60px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::before {
+    content: '';
+    position: absolute;
+    top: -120px; right: -80px;
+    width: 600px; height: 600px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(79,142,247,0.06) 0%, transparent 70%);
+  }
+  .cover::after {
+    content: '';
+    position: absolute;
+    bottom: -100px; left: 30%;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(124,92,245,0.05) 0%, transparent 70%);
+  }
+  .cover-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(79,142,247,0.1);
+    border: 1px solid rgba(79,142,247,0.25);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 20px;
+    margin-bottom: 28px;
+  }
+  .cover h1 {
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: #fff;
+    max-width: 760px;
+    margin-bottom: 20px;
+  }
+  .cover h1 span { color: var(--accent); }
+  .cover-sub {
+    font-size: 16px;
+    color: var(--text2);
+    max-width: 680px;
+    line-height: 1.6;
+    margin-bottom: 36px;
+  }
+  .cover-meta {
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+  }
+  .cover-meta-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cover-meta-item .label {
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    font-weight: 600;
+  }
+  .cover-meta-item .value {
+    font-size: 14px;
+    color: var(--text2);
+    font-weight: 500;
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    min-height: calc(100vh - 280px);
+  }
+  .sidebar {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 40px 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+  .sidebar-title {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text3);
+    font-weight: 700;
+    padding: 0 24px 12px;
+  }
+  .nav-item {
+    display: block;
+    padding: 8px 24px;
+    color: var(--text2);
+    font-size: 13px;
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    transition: all 0.15s;
+    cursor: pointer;
+    line-height: 1.4;
+  }
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .nav-item.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,142,247,0.05); }
+  .nav-group { margin-bottom: 8px; }
+  .nav-group-label {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    font-weight: 700;
+    padding: 16px 24px 6px;
+  }
+  .nav-sub {
+    padding-left: 36px;
+    font-size: 12px;
+  }
+  .content {
+    padding: 56px 60px 80px 64px;
+    max-width: 900px;
+  }
+  .section { margin-bottom: 72px; }
+  .section-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-num {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    text-transform: uppercase;
+    padding-top: 6px;
+    min-width: 64px;
+  }
+  .section-title {
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .section-title span { color: var(--accent); }
+  h3 {
+    font-size: 17px;
+    font-weight: 600;
+    color: #e0e6f5;
+    margin: 32px 0 12px;
+    letter-spacing: -0.01em;
+  }
+  h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin: 24px 0 8px;
+  }
+  p {
+    color: var(--text2);
+    line-height: 1.8;
+    margin-bottom: 14px;
+  }
+  strong { color: var(--text); font-weight: 600; }
+  code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: rgba(79,142,247,0.1);
+    color: #a8c5fa;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(79,142,247,0.15);
+  }
+  pre {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    overflow-x: auto;
+    margin: 16px 0 24px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: #c8d6f0;
+    position: relative;
+  }
+  pre .c { color: var(--text3); }
+  pre .k { color: #7c9ef5; }
+  pre .s { color: #a8d5a2; }
+  pre .n { color: #f5c05a; }
+  pre .t { color: #d0a0f0; }
+  pre .fn { color: #7dd4f5; }
+  pre .p { color: #e8e8e8; }
+  pre .label {
+    position: absolute;
+    top: 10px;
+    right: 14px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+  .callout {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 20px 0;
+    color: var(--text2);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  .callout.warn { border-left-color: var(--amber); }
+  .callout.success { border-left-color: var(--green); }
+  .callout.danger { border-left-color: var(--red); }
+  .callout strong { color: var(--text); }
+  .callout-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+    color: var(--accent);
+  }
+  .callout.warn .callout-title { color: var(--amber); }
+  .callout.success .callout-title { color: var(--green); }
+  .callout.danger .callout-title { color: var(--red); }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 24px;
+    font-size: 13px;
+  }
+  thead tr { border-bottom: 1px solid var(--border2); }
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text2);
+    vertical-align: top;
+    line-height: 1.55;
+  }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.04em;
+  }
+  .badge-green { background: rgba(45,212,160,0.12); color: var(--green); border: 1px solid rgba(45,212,160,0.2); }
+  .badge-amber { background: rgba(245,166,35,0.12); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+  .badge-red { background: rgba(240,96,96,0.12); color: var(--red); border: 1px solid rgba(240,96,96,0.2); }
+  .badge-blue { background: rgba(79,142,247,0.12); color: var(--accent); border: 1px solid rgba(79,142,247,0.2); }
+  .badge-purple { background: rgba(124,92,245,0.12); color: var(--accent2); border: 1px solid rgba(124,92,245,0.2); }
+  .badge-teal { background: rgba(56,201,208,0.12); color: var(--teal); border: 1px solid rgba(56,201,208,0.2); }
+  .option-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 28px 24px;
+    margin: 24px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .option-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px; height: 100%;
+    background: var(--accent);
+  }
+  .option-card.opt-b::before { background: var(--green); }
+  .option-card.opt-c::before { background: var(--accent2); }
+  .option-card.opt-d::before { background: var(--teal); }
+  .option-card.opt-e::before { background: var(--amber); }
+  .option-header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+  .option-tag {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 4px 12px;
+    border-radius: 5px;
+    background: rgba(79,142,247,0.15);
+    color: var(--accent);
+  }
+  .option-card.opt-b .option-tag { background: rgba(45,212,160,0.15); color: var(--green); }
+  .option-card.opt-c .option-tag { background: rgba(124,92,245,0.15); color: var(--accent2); }
+  .option-card.opt-d .option-tag { background: rgba(56,201,208,0.15); color: var(--teal); }
+  .option-card.opt-e .option-tag { background: rgba(245,166,35,0.15); color: var(--amber); }
+  .option-title { font-size: 18px; font-weight: 700; color: #fff; }
+  .option-subtitle { font-size: 13px; color: var(--text3); }
+  .recommend-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(45,212,160,0.1);
+    border: 1px solid rgba(45,212,160,0.2);
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-left: auto;
+  }
+  .pipeline-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 16px 0;
+  }
+  .pipeline-step {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    position: relative;
+  }
+  .pipeline-step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: 13px;
+    top: 30px;
+    bottom: -8px;
+    width: 1px;
+    background: var(--border2);
+  }
+  .step-num {
+    min-width: 26px;
+    height: 26px;
+    background: var(--bg4);
+    border: 1px solid var(--border2);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .step-content {
+    padding-bottom: 20px;
+  }
+  .step-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .step-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 20px 0;
+  }
+  .metric {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .metric-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 6px; }
+  .metric-value { font-size: 20px; font-weight: 700; color: #fff; }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .arch-diagram {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin: 20px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.9;
+    overflow-x: auto;
+  }
+  .arch-diagram .hl { color: var(--accent); font-weight: 600; }
+  .arch-diagram .hl2 { color: var(--green); font-weight: 600; }
+  .arch-diagram .hl3 { color: var(--amber); font-weight: 600; }
+  .arch-diagram .hl4 { color: var(--accent2); font-weight: 600; }
+  .arch-diagram .dim { color: var(--text3); }
+  ul, ol {
+    padding-left: 22px;
+    color: var(--text2);
+    line-height: 1.8;
+    margin-bottom: 14px;
+  }
+  li { margin-bottom: 4px; }
+  li strong { color: var(--text); }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+  .feature-box {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+  }
+  .feature-box h5 {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .feature-box ul { margin: 0; font-size: 13px; padding-left: 18px; }
+  .decision-table { font-size: 13px; }
+  .decision-table td:first-child { color: var(--text); font-weight: 500; }
+  .toc-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 24px 0 40px;
+  }
+  .toc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--text2);
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+  .toc-pill:hover { border-color: var(--accent); color: var(--accent); }
+  .toc-pill .pill-num { color: var(--accent); font-weight: 700; font-size: 11px; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 40px 0; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .content { padding: 32px 24px; max-width: 100%; }
+    .cover { padding: 48px 24px 40px; }
+    .cover h1 { font-size: 28px; }
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .two-col { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="cover-badge">Principal AI/Data Architecture Report</div>
+  <h1>Enterprise <span>Excel Intelligence</span> Engine<br/>Architectural Blueprint</h1>
+  <p class="cover-sub">A comprehensive, production-grade design for a scalable Python backend capable of dynamically extracting structured fields from thousands of heterogeneous, multi-sheet Excel files using hybrid AI and heuristic pipelines.</p>
+  <div class="cover-meta">
+    <div class="cover-meta-item"><span class="label">Document Class</span><span class="value">Principal Architecture Specification</span></div>
+    <div class="cover-meta-item"><span class="label">Role</span><span class="value">Principal AI/Data Architect + Lead Python Engineer</span></div>
+    <div class="cover-meta-item"><span class="label">Stack</span><span class="value">Python · LLMs · Ray · LlamaIndex · DSPy</span></div>
+    <div class="cover-meta-item"><span class="label">Scale Target</span><span class="value">10,000+ Excel files · Multi-sheet · Heterogeneous</span></div>
+  </div>
+</div>
+
+<div class="layout">
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <p class="sidebar-title">Contents</p>
+  <div class="nav-group">
+    <div class="nav-group-label">Overview</div>
+    <a class="nav-item" href="#problem">Problem Analysis</a>
+    <a class="nav-item" href="#output-schema">Output Schema</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Section 1</div>
+    <a class="nav-item" href="#parsing">Data Ingestion &amp; Parsing</a>
+    <a class="nav-item nav-sub" href="#parsing-compare">Tool Comparison</a>
+    <a class="nav-item nav-sub" href="#parsing-rec">Recommended Stack</a>
+    <a class="nav-item nav-sub" href="#spatial">Spatial Preservation</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Section 2</div>
+    <a class="nav-item" href="#architectures">Architecture Blueprints</a>
+    <a class="nav-item nav-sub" href="#opt-a">Option A: Long-Context LLM</a>
+    <a class="nav-item nav-sub" href="#opt-b">Option B: Hybrid (Recommended)</a>
+    <a class="nav-item nav-sub" href="#opt-c">Option C: Agentic RAG</a>
+    <a class="nav-item nav-sub" href="#opt-d">Option D: DSPy Self-Optimizing</a>
+    <a class="nav-item nav-sub" href="#opt-e">Option E: Graph-Aware</a>
+    <a class="nav-item nav-sub" href="#comparison">Architecture Comparison</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Section 3</div>
+    <a class="nav-item" href="#prompt">Prompt Engineering</a>
+    <a class="nav-item nav-sub" href="#config-engine">Configuration Engine</a>
+    <a class="nav-item nav-sub" href="#localization">Region Localization</a>
+    <a class="nav-item nav-sub" href="#self-refine">Self-Refinement</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Section 4</div>
+    <a class="nav-item" href="#scalability">Scalability &amp; Performance</a>
+    <a class="nav-item nav-sub" href="#concurrency">Concurrency Model</a>
+    <a class="nav-item nav-sub" href="#caching">Caching Strategy</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Section 5</div>
+    <a class="nav-item" href="#edge-cases">Edge Cases &amp; Hallucinations</a>
+    <a class="nav-item nav-sub" href="#not-available">Not Available Detection</a>
+    <a class="nav-item nav-sub" href="#cross-sheet">Cross-Sheet Tables</a>
+  </div>
+  <div class="nav-group">
+    <div class="nav-group-label">Final</div>
+    <a class="nav-item" href="#production-stack">Production Stack</a>
+    <a class="nav-item" href="#decision-guide">Decision Guide</a>
+  </div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<main class="content">
+
+  <!-- INTRO / TOC PILLS -->
+  <div class="toc-pills">
+    <a class="toc-pill" href="#parsing"><span class="pill-num">§1</span> Parsing Strategy</a>
+    <a class="toc-pill" href="#architectures"><span class="pill-num">§2</span> 5 Architecture Options</a>
+    <a class="toc-pill" href="#prompt"><span class="pill-num">§3</span> Prompt Engine</a>
+    <a class="toc-pill" href="#scalability"><span class="pill-num">§4</span> Scalability</a>
+    <a class="toc-pill" href="#edge-cases"><span class="pill-num">§5</span> Edge Cases</a>
+    <a class="toc-pill" href="#production-stack"><span class="pill-num">§6</span> Production Stack</a>
+  </div>
+
+  <!-- PROBLEM ANALYSIS -->
+  <div class="section" id="problem">
+    <div class="section-header">
+      <span class="section-num">Problem</span>
+      <h2 class="section-title">Why Excel Extraction Is a <span>Hard Problem</span></h2>
+    </div>
+    <p>Enterprise Excel files are arguably the messiest structured data format in existence. They combine arbitrary spatial layouts with implicit human conventions — a cell labelled "Exclusions" might be a row header, a column header, a standalone key in a key-value block, the title of a paragraph, or a merged cell spanning six columns that introduces a following block. No parser handles all of these uniformly.</p>
+    <p>The challenge compounds at scale: 10,000 files, each with 5–20 sheets, each sheet potentially 10,000+ rows. Naive LLM injection is both cost-prohibitive and latency-impractical. The architecture must be intelligent about what it sends to expensive models.</p>
+    <div class="metrics-grid">
+      <div class="metric"><div class="metric-label">Target Scale</div><div class="metric-value">10K+</div><div class="metric-sub">Excel files</div></div>
+      <div class="metric"><div class="metric-label">Sheets/File</div><div class="metric-value">5–20</div><div class="metric-sub">avg per file</div></div>
+      <div class="metric"><div class="metric-label">Rows/Sheet</div><div class="metric-value">~10K</div><div class="metric-sub">max observed</div></div>
+      <div class="metric"><div class="metric-label">Extraction Modes</div><div class="metric-value">2</div><div class="metric-sub">word vs. paragraph</div></div>
+    </div>
+    <h3>Core Extraction Challenges</h3>
+    <ul>
+      <li><strong>Merged cells:</strong> A key may span rows or columns, completely destroying positional correlation between key and value.</li>
+      <li><strong>Multi-column key-value pairs:</strong> A form-like layout where keys are in column A and values span B through E.</li>
+      <li><strong>Embedded prose:</strong> Multi-line paragraph text in a single cell, rendered with Alt+Enter newlines, requiring full paragraph extraction.</li>
+      <li><strong>Positional ambiguity:</strong> "Exclusions" appears both as a section header (followed by 20 rows of data) and as an inline key (immediately followed by its value in the adjacent cell).</li>
+      <li><strong>Structural heterogeneity:</strong> File A has key-value pairs horizontally; File B has them vertically; File C embeds them inside a larger table.</li>
+      <li><strong>Visual noise:</strong> Decorative formatting, blank rows as separators, empty sheets, metadata sheets.</li>
+    </ul>
+
+    <div id="output-schema">
+      <h3>Required Output Schema</h3>
+      <p>Every extraction operation must map to the following flat schema, regardless of source structure complexity:</p>
+      <table>
+        <thead><tr><th>Column</th><th>Type</th><th>Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>ExcelName</code></td><td>String</td><td>Source filename (e.g. <code>policy_2024_q1.xlsx</code>)</td></tr>
+          <tr><td><code>SheetName</code></td><td>String</td><td>Sheet tab name where the field was found or searched</td></tr>
+          <tr><td><code>Key</code></td><td>String</td><td>The requested field name as provided by the user</td></tr>
+          <tr><td><code>Value</code></td><td>String</td><td>Extracted text (word, phrase, paragraph) or <code>Not Available</code></td></tr>
+        </tbody>
+      </table>
+      <div class="callout success">
+        <div class="callout-title">Design Principle</div>
+        One row per (ExcelName, SheetName, Key) triplet. If a field appears multiple times in a sheet, either concatenate or take the most contextually complete instance — this is configured per-field in the Configuration Engine.
+      </div>
+    </div>
+  </div>
+
+  <hr/>
+
+  <!-- SECTION 1: PARSING -->
+  <div class="section" id="parsing">
+    <div class="section-header">
+      <span class="section-num">Section 01</span>
+      <h2 class="section-title">Data Ingestion &amp; <span>Parsing Strategy</span></h2>
+    </div>
+    <p>The parser is the foundation of everything downstream. A parser that loses spatial context destroys any LLM's ability to reason about key-value relationships. This section evaluates the current state of the art.</p>
+
+    <h3 id="parsing-compare">Comparative Tool Evaluation</h3>
+    <table>
+      <thead>
+        <tr><th>Library</th><th>Spatial Context</th><th>Merged Cell Handling</th><th>Speed</th><th>Format Support</th><th>Cost</th><th>Verdict</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>openpyxl</strong></td>
+          <td><span class="badge badge-green">Full</span></td>
+          <td><span class="badge badge-green">Native</span></td>
+          <td><span class="badge badge-amber">Moderate</span></td>
+          <td>.xlsx only</td>
+          <td>Free</td>
+          <td>Core parser for spatial work</td>
+        </tr>
+        <tr>
+          <td><strong>pandas (read_excel)</strong></td>
+          <td><span class="badge badge-red">None</span></td>
+          <td><span class="badge badge-red">Flattened</span></td>
+          <td><span class="badge badge-green">Fast</span></td>
+          <td>.xlsx, .xls</td>
+          <td>Free</td>
+          <td>Tabular data only, no layout</td>
+        </tr>
+        <tr>
+          <td><strong>python-calamine</strong></td>
+          <td><span class="badge badge-amber">Partial</span></td>
+          <td><span class="badge badge-amber">Basic</span></td>
+          <td><span class="badge badge-green">Fastest</span></td>
+          <td>.xlsx, .xls, .ods</td>
+          <td>Free</td>
+          <td>Ideal for initial fast scans</td>
+        </tr>
+        <tr>
+          <td><strong>Unstructured.io</strong></td>
+          <td><span class="badge badge-amber">Moderate</span></td>
+          <td><span class="badge badge-amber">Handled</span></td>
+          <td><span class="badge badge-red">Slow</span></td>
+          <td>Many formats</td>
+          <td>API $$$</td>
+          <td>Overkill for pure Excel work</td>
+        </tr>
+        <tr>
+          <td><strong>Aspose.Cells for Python</strong></td>
+          <td><span class="badge badge-green">Full</span></td>
+          <td><span class="badge badge-green">Best-in-class</span></td>
+          <td><span class="badge badge-green">Fast</span></td>
+          <td>All Excel formats + CSV</td>
+          <td>Commercial $$</td>
+          <td>Best commercial option</td>
+        </tr>
+        <tr>
+          <td><strong>xlwings</strong></td>
+          <td><span class="badge badge-green">Full (COM)</span></td>
+          <td><span class="badge badge-green">Excel-native</span></td>
+          <td><span class="badge badge-red">Slowest</span></td>
+          <td>All Excel formats</td>
+          <td>Free (partial)</td>
+          <td>Windows/Mac only, not scalable</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div id="parsing-rec">
+      <h3>Recommended Parsing Stack</h3>
+      <p>The recommendation is a <strong>two-tier parse strategy</strong>: a fast structural sweep using <code>python-calamine</code> for initial candidate identification, followed by a deep spatial parse using <code>openpyxl</code> only for sheets flagged as containing target fields. This reduces deep-parse overhead by 60–80% on large corpora.</p>
+    </div>
+
+<pre><span class="label">Python</span><span class="k">from</span> <span class="t">python_calamine</span> <span class="k">import</span> CalamineWorkbook
+<span class="k">import</span> openpyxl
+<span class="k">from</span> <span class="t">dataclasses</span> <span class="k">import</span> dataclass
+<span class="k">from</span> <span class="t">typing</span> <span class="k">import</span> Optional, List, Dict, Any
+
+<span class="p">@</span><span class="fn">dataclass</span>
+<span class="k">class</span> <span class="t">CellRegion</span>:
+    row_start: <span class="t">int</span>
+    row_end: <span class="t">int</span>
+    col_start: <span class="t">int</span>
+    col_end: <span class="t">int</span>
+    content: <span class="t">str</span>
+    is_merged: <span class="t">bool</span>
+    surrounding_context: <span class="t">str</span>  <span class="c"># ±3 rows of neighbourhood</span>
+
+<span class="k">class</span> <span class="t">TwoTierExcelParser</span>:
+    <span class="k">def</span> <span class="fn">fast_scan</span>(<span class="n">self</span>, path: <span class="t">str</span>) -> <span class="t">Dict</span>[<span class="t">str</span>, <span class="t">List</span>[<span class="t">str</span>]]:
+        <span class="s">"""Tier 1: calamine — scan all sheets for keyword presence."""</span>
+        wb = CalamineWorkbook.<span class="fn">from_path</span>(path)
+        sheet_keywords = {}
+        <span class="k">for</span> sheet_name <span class="k">in</span> wb.sheet_names:
+            rows = wb.<span class="fn">get_sheet_by_name</span>(sheet_name).to_python()
+            all_text = <span class="s">" "</span>.<span class="fn">join</span>(
+                <span class="t">str</span>(c) <span class="k">for</span> row <span class="k">in</span> rows <span class="k">for</span> c <span class="k">in</span> row <span class="k">if</span> c
+            )
+            sheet_keywords[sheet_name] = all_text
+        <span class="k">return</span> sheet_keywords
+
+    <span class="k">def</span> <span class="fn">deep_parse</span>(<span class="n">self</span>, path: <span class="t">str</span>, sheet_name: <span class="t">str</span>) -> <span class="t">List</span>[<span class="t">CellRegion</span>]:
+        <span class="s">"""Tier 2: openpyxl — full spatial parse for flagged sheets."""</span>
+        wb = openpyxl.<span class="fn">load_workbook</span>(path, data_only=<span class="t">True</span>)
+        ws = wb[sheet_name]
+        merged_ranges = {<span class="t">str</span>(r): r <span class="k">for</span> r <span class="k">in</span> ws.merged_cells.ranges}
+        regions = []
+        <span class="k">for</span> row <span class="k">in</span> ws.<span class="fn">iter_rows</span>():
+            <span class="k">for</span> cell <span class="k">in</span> row:
+                <span class="k">if</span> cell.value <span class="k">is</span> <span class="k">not</span> <span class="t">None</span>:
+                    region = <span class="fn">self</span>.<span class="fn">_extract_region</span>(ws, cell, merged_ranges)
+                    regions.<span class="fn">append</span>(region)
+        <span class="k">return</span> regions</pre>
+
+    <div id="spatial">
+      <h3>Spatial Context Preservation</h3>
+      <p>The most critical parsing insight is this: <strong>never flatten to a 2D list of values.</strong> Each cell must carry its row/column coordinates, merge metadata, and neighbourhood context. The following canonical format is what every downstream component consumes:</p>
+    </div>
+
+<pre><span class="label">Markdown Serialization</span><span class="c"># Sheet: Policy Details | Region: R12–R18, C1–C3</span>
+<span class="c"># Merge info: C1 is merged across R12:R14 → key spans 3 rows</span>
+
+[R12,C1*] <span class="n">EXCLUSIONS</span>     | [R12,C2] Subject to section 4(b):
+                           | [R12,C3] Pre-existing conditions
+[R13,C1↑] (merged)        | [R13,C2] War and civil unrest
+[R14,C1↑] (merged)        | [R14,C2] Nuclear hazard
+[R15,C1] <span class="n">COVERAGE LIMIT</span> | [R15,C2] USD 2,000,000</pre>
+
+    <div class="callout">
+      <div class="callout-title">Key Design Decision</div>
+      This structured markdown representation — rather than raw CSV or JSON — is the canonical intermediate format. It is what LLMs receive. Spatial markers like <code>[R12,C1*]</code> (where <code>*</code> means the cell is the start of a merge) allow the LLM to reason about the Excel layout without seeing the grid directly.
+    </div>
+
+    <h3>Handling Merged Cells — The Hardest Case</h3>
+    <p>Merged cells require a resolution strategy. When openpyxl encounters a merged range, only the top-left cell carries the value; all others are <code>MergedCell</code> objects. The parser must propagate the value and annotate every cell in the range as a "continuation" of the merge anchor.</p>
+<pre><span class="label">Python</span><span class="k">def</span> <span class="fn">resolve_merged_cells</span>(ws) -> <span class="t">Dict</span>[<span class="t">tuple</span>, <span class="t">str</span>]:
+    <span class="s">"""Build a coordinate → real_value map respecting merge ranges."""</span>
+    cell_map = {}
+    <span class="k">for</span> merged_range <span class="k">in</span> ws.merged_cells.ranges:
+        anchor_val = ws.<span class="fn">cell</span>(merged_range.min_row, merged_range.min_col).value
+        <span class="k">for</span> row <span class="k">in</span> <span class="fn">range</span>(merged_range.min_row, merged_range.max_row + <span class="t">1</span>):
+            <span class="k">for</span> col <span class="k">in</span> <span class="fn">range</span>(merged_range.min_col, merged_range.max_col + <span class="t">1</span>):
+                cell_map[(row, col)] = {
+                    <span class="s">"value"</span>: anchor_val,
+                    <span class="s">"is_merge_anchor"</span>: (row == merged_range.min_row <span class="k">and</span>
+                                          col == merged_range.min_col),
+                    <span class="s">"merge_span"</span>: (merged_range.max_row - merged_range.min_row + <span class="t">1</span>,
+                                    merged_range.max_col - merged_range.min_col + <span class="t">1</span>)
+                }
+    <span class="k">return</span> cell_map</pre>
+
+  </div>
+
+  <hr/>
+
+  <!-- SECTION 2: ARCHITECTURES -->
+  <div class="section" id="architectures">
+    <div class="section-header">
+      <span class="section-num">Section 02</span>
+      <h2 class="section-title">Architecture <span>Blueprints</span></h2>
+    </div>
+    <p>Five distinct architectures are presented, ranging from simple LLM-heavy approaches to sophisticated self-optimizing pipelines. Each is evaluated on cost, accuracy, latency, and maintainability. The recommendation for most enterprise deployments is <strong>Option B (Hybrid)</strong>, with Option D considered for long-term production systems.</p>
+
+    <!-- OPTION A -->
+    <div class="option-card" id="opt-a">
+      <div class="option-header">
+        <span class="option-tag">Option A</span>
+        <div>
+          <div class="option-title">Long-Context Direct Injection</div>
+          <div class="option-subtitle">Entire sheets fed directly into frontier LLMs with 1M+ token contexts</div>
+        </div>
+      </div>
+      <p>Convert each sheet to the spatial markdown format and inject it entirely into a long-context model (Google Gemini 2.5 Pro, Claude 3.5 Sonnet, GPT-4o). The model receives the full sheet and a dynamic prompt. No retrieval, no preprocessing — pure LLM reasoning.</p>
+      <div class="pipeline-steps">
+        <div class="pipeline-step">
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <div class="step-title">Parse entire sheet → Spatial Markdown</div>
+            <div class="step-desc">openpyxl full parse. All cells, all merges. Convert to annotated markdown with row/col coordinates. Typical output: 50KB–2MB of markdown per sheet.</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <div class="step-title">Construct dynamic extraction prompt</div>
+            <div class="step-desc">System prompt defines the schema. User prompt includes: the full sheet markdown, the field name, the field description, output format instructions (JSON), and an explicit "Not Available" instruction.</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <div class="step-title">LLM call → Structured JSON response</div>
+            <div class="step-desc">Model returns <code>{"key": "Exclusions", "value": "...", "confidence": 0.92, "cell_ref": "R12:C2"}</code> or <code>{"value": "Not Available", "reason": "..."}</code>.</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">4</div>
+          <div class="step-content">
+            <div class="step-title">Validate → Write to output schema</div>
+            <div class="step-desc">Pydantic validation of LLM response. Confidence thresholding. Write to consolidated CSV/XLSX.</div>
+          </div>
+        </div>
+      </div>
+      <div class="two-col" style="margin-top:16px">
+        <div class="feature-box">
+          <h5>Strengths</h5>
+          <ul>
+            <li>Simplest implementation</li>
+            <li>Handles all layout types without special cases</li>
+            <li>LLM reasons over full context — high accuracy on complex relationships</li>
+            <li>Near-zero preprocessing logic to maintain</li>
+          </ul>
+        </div>
+        <div class="feature-box">
+          <h5>Weaknesses</h5>
+          <ul>
+            <li>Extremely expensive at scale (~$2–8/1M tokens)</li>
+            <li>Slow: 10K sheets × 3s avg = 8+ hours sequentially</li>
+            <li>Context window risk on massive sheets</li>
+            <li>No locality — model sees noise alongside signal</li>
+          </ul>
+        </div>
+      </div>
+      <div class="callout warn" style="margin-top:12px">
+        <div class="callout-title">Cost Estimate</div>
+        Assuming avg 50K tokens/sheet, 200K sheets total: ~<strong>$200,000 in API costs</strong> at Gemini 2.5 Pro pricing. Only viable if sheet sizes are small or budget is unconstrained.
+      </div>
+    </div>
+
+    <!-- OPTION B -->
+    <div class="option-card opt-b" id="opt-b">
+      <div class="option-header">
+        <span class="option-tag">Option B</span>
+        <div>
+          <div class="option-title">Hybrid Heuristic-First + LLM Precision</div>
+          <div class="option-subtitle">Semantic localization narrows the search region; LLM extracts only the relevant chunk</div>
+        </div>
+        <div class="recommend-strip">✦ Recommended</div>
+      </div>
+      <p>This is the production-recommended architecture. It separates the problem into two stages: <strong>(1) Localizer</strong> — a fast, cheap heuristic/embedding-based system that identifies the 5–30 cells most likely to contain the target field; and <strong>(2) Extractor</strong> — an LLM operating on a tiny, focused chunk (typically &lt;2K tokens) rather than the full sheet. This reduces LLM costs by 95%+ while maintaining accuracy.</p>
+
+      <div class="arch-diagram">
+<span class="hl">INPUT:</span> Excel file + Field Config (name="Exclusions", desc="insurance exclusions clause")
+    │
+    ├─── <span class="hl">TIER 1: Fast Scan</span> (python-calamine)
+    │    └── Extract all cell text → build term-frequency index per sheet
+    │        → Score sheets by keyword similarity to field config
+    │        → Rank sheets: [PolicyDetails:0.91, Summary:0.44, Data:0.02]
+    │                                                                    │
+    ├─── <span class="hl2">TIER 2: Semantic Localizer</span> (sentence-transformers + fuzzy match)
+    │    └── Deep parse TOP-K sheets (openpyxl)
+    │        → Embed field description: "Find insurance exclusions"
+    │        → Embed each non-empty cell value (batch)
+    │        → Cosine similarity search → Top-20 candidate cells
+    │        → Apply spatial clustering → Identify candidate REGION
+    │
+    ├─── <span class="hl3">TIER 3: Context Window Builder</span>
+    │    └── Extract ±5 rows, ±3 cols around candidate region
+    │        → Serialize to annotated markdown (~1500 tokens)
+    │        → Add field instruction + output schema
+    │
+    └─── <span class="hl4">TIER 4: LLM Extraction</span> (Claude Haiku / GPT-4o-mini)
+         └── Receive focused chunk → Extract value OR "Not Available"
+             → Structured JSON output with confidence score
+             → Post-validation via Pydantic
+             → Write to output schema
+      </div>
+
+<pre><span class="label">Python — Localizer Core</span><span class="k">from</span> <span class="t">sentence_transformers</span> <span class="k">import</span> SentenceTransformer
+<span class="k">from</span> <span class="t">rapidfuzz</span> <span class="k">import</span> fuzz
+<span class="k">import</span> numpy <span class="k">as</span> np
+<span class="k">from</span> <span class="t">sklearn.metrics.pairwise</span> <span class="k">import</span> cosine_similarity
+
+<span class="k">class</span> <span class="t">SemanticLocalizer</span>:
+    <span class="k">def</span> <span class="fn">__init__</span>(<span class="n">self</span>):
+        <span class="c"># Use a lightweight model; MiniLM is 80MB and fast</span>
+        <span class="n">self</span>.model = <span class="t">SentenceTransformer</span>(<span class="s">'all-MiniLM-L6-v2'</span>)
+
+    <span class="k">def</span> <span class="fn">locate</span>(<span class="n">self</span>, cells: <span class="t">List</span>[<span class="t">CellRegion</span>], field_config: <span class="t">FieldConfig</span>
+                ) -> <span class="t">List</span>[<span class="t">CellRegion</span>]:
+        <span class="c"># Stage 1: Fuzzy keyword pre-filter (very fast, eliminates 90%+ of cells)</span>
+        query = f<span class="s">"{field_config.name} {field_config.keywords}"</span>
+        candidates = [
+            c <span class="k">for</span> c <span class="k">in</span> cells
+            <span class="k">if</span> <span class="fn">fuzz.partial_ratio</span>(query.lower(), c.content.lower()) > <span class="t">40</span>
+        ]
+
+        <span class="k">if</span> <span class="k">not</span> candidates:
+            <span class="k">return</span> []  <span class="c"># No candidates → "Not Available" path</span>
+
+        <span class="c"># Stage 2: Semantic embedding similarity on candidates only</span>
+        field_emb = <span class="n">self</span>.model.<span class="fn">encode</span>([field_config.description])
+        cell_texts = [c.surrounding_context <span class="k">for</span> c <span class="k">in</span> candidates]
+        cell_embs = <span class="n">self</span>.model.<span class="fn">encode</span>(cell_texts, batch_size=<span class="t">64</span>)
+
+        sims = <span class="fn">cosine_similarity</span>(field_emb, cell_embs)[<span class="t">0</span>]
+        top_k_idx = np.<span class="fn">argsort</span>(sims)[::-<span class="t">1</span>][:<span class="t">5</span>]
+
+        <span class="k">return</span> [candidates[i] <span class="k">for</span> i <span class="k">in</span> top_k_idx]</pre>
+
+      <div class="two-col">
+        <div class="feature-box">
+          <h5>Strengths</h5>
+          <ul>
+            <li>95%+ cost reduction vs Option A</li>
+            <li>Highly parallelizable (CPU-bound localizer)</li>
+            <li>LLM sees only clean, focused context</li>
+            <li>Graceful "Not Available" path (no LLM call needed)</li>
+            <li>Production-proven pattern in enterprise data pipelines</li>
+          </ul>
+        </div>
+        <div class="feature-box">
+          <h5>Tradeoffs</h5>
+          <ul>
+            <li>Localizer can miss fields with unusual naming</li>
+            <li>Requires good keyword expansion in FieldConfig</li>
+            <li>Two stages add complexity vs pure LLM approach</li>
+            <li>Embedding model cold-start overhead on first run</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTION C -->
+    <div class="option-card opt-c" id="opt-c">
+      <div class="option-header">
+        <span class="option-tag">Option C</span>
+        <div>
+          <div class="option-title">Agentic RAG with LlamaIndex</div>
+          <div class="option-subtitle">Persistent vector index over all Excel content enables multi-field queries at near-zero marginal cost</div>
+        </div>
+      </div>
+      <p>If the same file corpus will be queried repeatedly for many different fields, the economics invert: it becomes worth paying the upfront indexing cost to enable cheap, instant subsequent queries. LlamaIndex's <code>SimpleDirectoryReader</code> with a custom Excel node parser ingests all files once. Subsequent field extractions are pure vector similarity lookups + small LLM calls.</p>
+
+      <div class="pipeline-steps">
+        <div class="pipeline-step">
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <div class="step-title">One-time ingestion: Index all sheets</div>
+            <div class="step-desc">Custom LlamaIndex <code>NodeParser</code> converts each sheet to semantically meaningful nodes (one node per logical block of cells). Node metadata stores ExcelName, SheetName, cell coordinates. Embed all nodes. Persist to a vector store (Qdrant, Weaviate, or pgvector).</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <div class="step-title">Query-time: Retrieve relevant nodes</div>
+            <div class="step-desc">User inputs field config → embed the query → vector search retrieves top-K nodes per (ExcelName, SheetName) combination. Returned nodes carry coordinate metadata for traceback.</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <div class="step-title">LLM synthesis with source grounding</div>
+            <div class="step-desc">Retrieved nodes + extraction prompt → LLM generates the value. The LLM is forced to cite the source node it extracted from (hallucination mitigation). If no relevant node is retrieved (similarity below threshold), output "Not Available" without LLM call.</div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">4</div>
+          <div class="step-content">
+            <div class="step-title">Incremental index updates</div>
+            <div class="step-desc">New files → incremental ingest only the diff. LlamaIndex's <code>refresh_ref_docs</code> handles this natively. No full re-index required.</div>
+          </div>
+        </div>
+      </div>
+<pre><span class="label">Python — LlamaIndex Custom Node Parser</span><span class="k">from</span> <span class="t">llama_index.core.node_parser</span> <span class="k">import</span> NodeParser
+<span class="k">from</span> <span class="t">llama_index.core.schema</span> <span class="k">import</span> TextNode
+<span class="k">from</span> <span class="t">llama_index.core</span> <span class="k">import</span> VectorStoreIndex, SimpleDirectoryReader
+
+<span class="k">class</span> <span class="t">ExcelSheetNodeParser</span>(NodeParser):
+    <span class="s">"""Converts CellRegion blocks into LlamaIndex TextNodes."""</span>
+    <span class="k">def</span> <span class="fn">_parse_nodes</span>(<span class="n">self</span>, nodes, show_progress=<span class="t">False</span>):
+        result = []
+        <span class="k">for</span> doc <span class="k">in</span> nodes:
+            regions = doc.metadata[<span class="s">"regions"</span>]  <span class="c"># CellRegion list</span>
+            <span class="c"># Chunk into logical blocks (±5 row sliding window)</span>
+            <span class="k">for</span> chunk <span class="k">in</span> <span class="fn">sliding_window_chunks</span>(regions, window=<span class="t">5</span>):
+                node = <span class="t">TextNode</span>(
+                    text=<span class="fn">serialize_to_markdown</span>(chunk),
+                    metadata={
+                        <span class="s">"excel_name"</span>: doc.metadata[<span class="s">"excel_name"</span>],
+                        <span class="s">"sheet_name"</span>: doc.metadata[<span class="s">"sheet_name"</span>],
+                        <span class="s">"row_range"</span>: f<span class="s">"{chunk[0].row_start}-{chunk[-1].row_end}"</span>
+                    }
+                )
+                result.<span class="fn">append</span>(node)
+        <span class="k">return</span> result</pre>
+      <div class="callout success">
+        <div class="callout-title">Best For</div>
+        <strong>Multi-field, repeated-query scenarios.</strong> If you need to extract 50 different fields from the same 10,000-file corpus over time, the one-time indexing cost ($50–200) unlocks essentially free per-query extraction subsequently. The break-even point is roughly 3–5 field queries per file.
+      </div>
+    </div>
+
+    <!-- OPTION D -->
+    <div class="option-card opt-d" id="opt-d">
+      <div class="option-header">
+        <span class="option-tag">Option D</span>
+        <div>
+          <div class="option-title">DSPy Self-Optimizing Pipeline</div>
+          <div class="option-subtitle">Prompt optimization via program synthesis — the pipeline tunes its own prompts</div>
+        </div>
+      </div>
+      <p>DSPy (Declarative Self-improving Language Programs) replaces hand-crafted prompts with a compilation step that discovers optimal prompts from a labelled set of examples. This is the highest-investment, highest-ceiling architecture: once compiled, the pipeline outperforms hand-engineered prompts and adapts to new LLM versions without manual rework.</p>
+<pre><span class="label">Python — DSPy Extraction Module</span><span class="k">import</span> dspy
+
+<span class="k">class</span> <span class="t">ExcelFieldSignature</span>(dspy.Signature):
+    <span class="s">"""Extract a specific field value from Excel sheet content."""</span>
+    sheet_content: <span class="t">str</span> = dspy.<span class="fn">InputField</span>(
+        desc=<span class="s">"Annotated markdown representation of the Excel sheet region"</span>)
+    field_name: <span class="t">str</span> = dspy.<span class="fn">InputField</span>(
+        desc=<span class="s">"Name of the field to extract"</span>)
+    field_description: <span class="t">str</span> = dspy.<span class="fn">InputField</span>(
+        desc=<span class="s">"Detailed description of what this field means"</span>)
+    extracted_value: <span class="t">str</span> = dspy.<span class="fn">OutputField</span>(
+        desc=<span class="s">"The extracted value or 'Not Available'"</span>)
+    confidence: <span class="t">float</span> = dspy.<span class="fn">OutputField</span>(
+        desc=<span class="s">"Confidence score 0.0–1.0"</span>)
+
+<span class="k">class</span> <span class="t">ExcelExtractor</span>(dspy.Module):
+    <span class="k">def</span> <span class="fn">__init__</span>(<span class="n">self</span>):
+        <span class="n">self</span>.localize = dspy.<span class="t">ChainOfThought</span>(<span class="s">"content -> candidate_region"</span>)
+        <span class="n">self</span>.extract = dspy.<span class="t">ChainOfThought</span>(<span class="t">ExcelFieldSignature</span>)
+
+    <span class="k">def</span> <span class="fn">forward</span>(<span class="n">self</span>, sheet_content, field_name, field_description):
+        region = <span class="n">self</span>.localize(content=sheet_content)
+        result = <span class="n">self</span>.extract(
+            sheet_content=region.candidate_region,
+            field_name=field_name,
+            field_description=field_description
+        )
+        <span class="k">return</span> result
+
+<span class="c"># Compile: DSPy optimizes prompts from 50–200 labelled examples</span>
+optimizer = dspy.<span class="t">BootstrapFewShotWithRandomSearch</span>(
+    metric=<span class="fn">extraction_accuracy_metric</span>,
+    max_bootstrapped_demos=<span class="t">8</span>,
+    num_candidate_programs=<span class="t">20</span>
+)
+compiled_extractor = optimizer.<span class="fn">compile</span>(<span class="t">ExcelExtractor</span>(), trainset=train_data)</pre>
+      <div class="callout">
+        <div class="callout-title">Compilation Payoff</div>
+        After compilation, DSPy-optimized programs consistently outperform hand-engineered prompts by <strong>10–25% on extraction accuracy</strong> benchmarks. The initial cost is 50–200 labelled examples and a one-time compilation run (~2 hours). Once compiled, the program is a static asset that runs efficiently at inference time.
+      </div>
+    </div>
+
+    <!-- OPTION E -->
+    <div class="option-card opt-e" id="opt-e">
+      <div class="option-header">
+        <span class="option-tag">Option E</span>
+        <div>
+          <div class="option-title">Graph-Aware Structural Extraction</div>
+          <div class="option-subtitle">Model the sheet as a relational graph; traverse edges to find key-value relationships</div>
+        </div>
+      </div>
+      <p>The most novel approach: treat each sheet as a <strong>bipartite graph</strong> where nodes are cells and edges represent spatial relationships (horizontal adjacency, vertical adjacency, same merge group, same visual block). A graph traversal algorithm finds all cells that are "value neighbors" of any cell matching the target field name. This requires zero LLM calls for well-structured sheets and falls back to LLM only for structurally ambiguous cases.</p>
+<pre><span class="label">Python — Cell Relationship Graph</span><span class="k">import</span> networkx <span class="k">as</span> nx
+
+<span class="k">class</span> <span class="t">SheetGraph</span>:
+    <span class="k">def</span> <span class="fn">build</span>(<span class="n">self</span>, regions: <span class="t">List</span>[<span class="t">CellRegion</span>]) -> nx.<span class="t">DiGraph</span>:
+        G = nx.<span class="t">DiGraph</span>()
+        cell_index = {(r.row_start, r.col_start): r <span class="k">for</span> r <span class="k">in</span> regions}
+
+        <span class="k">for</span> r <span class="k">in</span> regions:
+            G.<span class="fn">add_node</span>((r.row_start, r.col_start), cell=r)
+            <span class="c"># Right neighbor (horizontal KV: key | value)</span>
+            right = (r.row_start, r.col_end + <span class="t">1</span>)
+            <span class="k">if</span> right <span class="k">in</span> cell_index:
+                G.<span class="fn">add_edge</span>((r.row_start, r.col_start), right,
+                            rel=<span class="s">"HORIZONTAL_KV"</span>)
+            <span class="c"># Below neighbor (vertical KV: key above, values below)</span>
+            below = (r.row_end + <span class="t">1</span>, r.col_start)
+            <span class="k">if</span> below <span class="k">in</span> cell_index:
+                G.<span class="fn">add_edge</span>((r.row_start, r.col_start), below,
+                            rel=<span class="s">"VERTICAL_KV"</span>)
+        <span class="k">return</span> G
+
+    <span class="k">def</span> <span class="fn">find_value_for_key</span>(<span class="n">self</span>, G, key_text: <span class="t">str</span>) -> <span class="t">Optional</span>[<span class="t">str</span>]:
+        <span class="c"># Find the node matching the key</span>
+        matches = [n <span class="k">for</span> n, d <span class="k">in</span> G.nodes(data=<span class="t">True</span>)
+                   <span class="k">if</span> <span class="fn">fuzz.ratio</span>(key_text, d[<span class="s">"cell"</span>].content) > <span class="t">80</span>]
+        <span class="k">if</span> <span class="k">not</span> matches: <span class="k">return</span> <span class="t">None</span>
+        <span class="c"># Get value via graph traversal (horizontal first, then vertical)</span>
+        <span class="k">for</span> key_node <span class="k">in</span> matches:
+            neighbors = <span class="fn">list</span>(G.<span class="fn">successors</span>(key_node))
+            <span class="k">if</span> neighbors:
+                <span class="k">return</span> G.nodes[neighbors[<span class="t">0</span>]][<span class="s">"cell"</span>].content
+        <span class="k">return</span> <span class="t">None</span>  <span class="c"># Escalate to LLM fallback</span></pre>
+    </div>
+
+    <!-- COMPARISON TABLE -->
+    <h3 id="comparison">Architecture Comparison Matrix</h3>
+    <table class="decision-table">
+      <thead>
+        <tr><th>Architecture</th><th>Accuracy</th><th>Cost/Sheet</th><th>Latency</th><th>Complexity</th><th>Best For</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>A: Long Context</strong></td>
+          <td><span class="badge badge-green">Highest</span></td>
+          <td><span class="badge badge-red">$$$</span></td>
+          <td><span class="badge badge-red">Slowest</span></td>
+          <td><span class="badge badge-green">Low</span></td>
+          <td>Small corpus, unconstrained budget</td>
+        </tr>
+        <tr>
+          <td><strong>B: Hybrid (✦ Rec.)</strong></td>
+          <td><span class="badge badge-green">High</span></td>
+          <td><span class="badge badge-green">$</span></td>
+          <td><span class="badge badge-green">Fast</span></td>
+          <td><span class="badge badge-amber">Medium</span></td>
+          <td>Most enterprise deployments</td>
+        </tr>
+        <tr>
+          <td><strong>C: Agentic RAG</strong></td>
+          <td><span class="badge badge-green">High</span></td>
+          <td><span class="badge badge-green">$ (after index)</span></td>
+          <td><span class="badge badge-green">Fast (after index)</span></td>
+          <td><span class="badge badge-amber">Medium-High</span></td>
+          <td>Many repeated queries, large corpus</td>
+        </tr>
+        <tr>
+          <td><strong>D: DSPy</strong></td>
+          <td><span class="badge badge-green">Highest (compiled)</span></td>
+          <td><span class="badge badge-green">$</span></td>
+          <td><span class="badge badge-green">Fast</span></td>
+          <td><span class="badge badge-red">High</span></td>
+          <td>Production SLAs, long-lived systems</td>
+        </tr>
+        <tr>
+          <td><strong>E: Graph-Aware</strong></td>
+          <td><span class="badge badge-amber">High (structured), Low (chaotic)</span></td>
+          <td><span class="badge badge-teal">Near-zero</span></td>
+          <td><span class="badge badge-teal">Fastest</span></td>
+          <td><span class="badge badge-red">Highest</span></td>
+          <td>Well-structured forms, deterministic extraction</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr/>
+
+  <!-- SECTION 3: PROMPT ENGINEERING -->
+  <div class="section" id="prompt">
+    <div class="section-header">
+      <span class="section-num">Section 03</span>
+      <h2 class="section-title">Prompt Engineering &amp; <span>Configuration Engine</span></h2>
+    </div>
+
+    <div id="config-engine">
+      <h3>The FieldConfig Object — The Heart of the System</h3>
+      <p>Every user-defined field becomes a strongly-typed configuration object. This object is the single source of truth for how the field is described, located, extracted, and validated. The Configuration Engine consumes this object to generate all downstream prompts dynamically.</p>
+    </div>
+
+<pre><span class="label">Python — FieldConfig Schema</span><span class="k">from</span> <span class="t">pydantic</span> <span class="k">import</span> BaseModel, Field
+<span class="k">from</span> <span class="t">typing</span> <span class="k">import</span> Literal, List, Optional
+<span class="k">from</span> <span class="t">enum</span> <span class="k">import</span> Enum
+
+<span class="k">class</span> <span class="t">ExtractionMode</span>(<span class="t">Enum</span>):
+    SINGLE_VALUE = <span class="s">"single_value"</span>     <span class="c"># "Yes", "USD 2M", a date</span>
+    PARAGRAPH    = <span class="s">"paragraph"</span>        <span class="c"># Full text block, preserve whitespace</span>
+    LIST         = <span class="s">"list"</span>            <span class="c"># Bulleted/numbered list → joined string</span>
+    TABLE        = <span class="s">"table"</span>           <span class="c"># Multi-row value → CSV-encoded string</span>
+    MULTI_SHEET  = <span class="s">"multi_sheet"</span>     <span class="c"># May span multiple sheets → aggregate</span>
+
+<span class="k">class</span> <span class="t">FieldConfig</span>(<span class="t">BaseModel</span>):
+    name: <span class="t">str</span>                   <span class="c"># "Exclusions"</span>
+    description: <span class="t">str</span>            <span class="c"># "Insurance policy exclusion clauses..."</span>
+    keywords: <span class="t">List</span>[<span class="t">str</span>]         <span class="c"># ["exclusion", "excluded", "not covered", "carve-out"]</span>
+    mode: <span class="t">ExtractionMode</span>        <span class="c"># How to format the extracted value</span>
+    required: <span class="t">bool</span> = <span class="t">True</span>        <span class="c"># Flag if "Not Available" is acceptable</span>
+    dedup_strategy: <span class="t">Literal</span>[     <span class="c"># If found in multiple locations per sheet:</span>
+        <span class="s">"first"</span>, <span class="s">"last"</span>,
+        <span class="s">"longest"</span>, <span class="s">"concatenate"</span>] = <span class="s">"longest"</span>
+    confidence_threshold: <span class="t">float</span> = <span class="t">0.7</span>  <span class="c"># Below this → "Not Available"</span>
+    post_processors: <span class="t">List</span>[<span class="t">str</span>] = []     <span class="c"># ["strip_html", "normalize_whitespace"]</span>
+    example_values: <span class="t">List</span>[<span class="t">str</span>] = []     <span class="c"># Few-shot examples for LLM context</span></pre>
+
+    <h3 id="localization">Dynamic Prompt Construction</h3>
+    <p>The Configuration Engine translates a <code>FieldConfig</code> into a precise extraction prompt. The key principle is <strong>Contextual Specificity</strong>: the prompt must tell the LLM exactly what it's looking for, how to recognize it, what format to return, and — critically — what to do when it cannot find it.</p>
+
+<pre><span class="label">Python — Prompt Factory</span><span class="k">class</span> <span class="t">ExtractionPromptFactory</span>:
+    SYSTEM_PROMPT = <span class="s">"""You are a precise data extraction engine. You extract specific
+fields from structured Excel content serialized as annotated markdown.
+
+RULES:
+1. Extract ONLY what is explicitly present in the provided content.
+2. Do NOT infer, assume, or hallucinate values not in the source.
+3. If the field is not present, respond with exactly: "Not Available"
+4. Preserve exact wording — do not paraphrase extracted values.
+5. When multiple matching values exist, follow the dedup_strategy.
+6. Output MUST be valid JSON matching the provided schema."""</span>
+
+    <span class="k">def</span> <span class="fn">build_prompt</span>(<span class="n">self</span>, config: <span class="t">FieldConfig</span>, sheet_context: <span class="t">str</span>) -> <span class="t">str</span>:
+        few_shot = <span class="s">""</span>
+        <span class="k">if</span> config.example_values:
+            examples = <span class="s">"\n"</span>.<span class="fn">join</span>([f<span class="s">"  - {ex}"</span> <span class="k">for</span> ex <span class="k">in</span> config.example_values])
+            few_shot = f<span class="s">"\n\nEXAMPLE VALUES FOR THIS FIELD:\n{examples}"</span>
+
+        keywords = <span class="s">", "</span>.<span class="fn">join</span>([f<span class="s">"`{k}`"</span> <span class="k">for</span> k <span class="k">in</span> config.keywords])
+        mode_instruction = {
+            <span class="t">ExtractionMode.SINGLE_VALUE</span>: <span class="s">"Extract a single word, number, or short phrase."</span>,
+            <span class="t">ExtractionMode.PARAGRAPH</span>:    <span class="s">"Extract the complete text block, preserving newlines as \\n."</span>,
+            <span class="t">ExtractionMode.LIST</span>:         <span class="s">"Extract all list items, join with ' | '."</span>,
+        }[config.mode]
+
+        <span class="k">return</span> f<span class="s">"""EXTRACTION TARGET
+Field Name: {config.name}
+Description: {config.description}
+Look for cells containing or adjacent to: {keywords}
+Extraction instruction: {mode_instruction}{few_shot}
+
+SHEET CONTENT
+{sheet_context}
+
+OUTPUT SCHEMA (JSON):
+{{
+  "key": "{config.name}",
+  "value": "<extracted value or 'Not Available'>",
+  "confidence": <0.0–1.0>,
+  "cell_reference": "<R:C notation of source cell, if found>",
+  "not_available_reason": "<reason if value is Not Available, else null>"
+}}"""</span></pre>
+
+    <h3 id="self-refine">Self-Refinement — The Reflection Pass</h3>
+    <p>For high-confidence extractions (where the field was found but the value looks suspicious), a second LLM call validates the first. This "reflection pass" catches hallucinations that slipped through by asking a different question: <em>"Given the original sheet content, does this extracted value make sense?"</em></p>
+<pre><span class="label">Python — Self-Refine Loop</span><span class="k">class</span> <span class="t">SelfRefineValidator</span>:
+    <span class="k">def</span> <span class="fn">validate</span>(<span class="n">self</span>, extraction: <span class="t">ExtractionResult</span>,
+                  original_context: <span class="t">str</span>) -> <span class="t">ExtractionResult</span>:
+        <span class="c"># Only trigger reflection for medium-confidence results</span>
+        <span class="k">if</span> extraction.confidence >= <span class="t">0.9</span> <span class="k">or</span> extraction.confidence < <span class="t">0.5</span>:
+            <span class="k">return</span> extraction  <span class="c"># High confidence: trust it. Low: already flagged.</span>
+
+        reflection_prompt = f<span class="s">"""VALIDATION TASK
+Original sheet content:
+{original_context}
+
+A previous extraction claimed the value for '{extraction.key}' is:
+"{extraction.value}"
+
+Is this extraction:
+1. CORRECT — directly supported by the content above
+2. PARTIAL — partially correct but missing information
+3. HALLUCINATED — not supported by the content
+
+Respond with JSON: {{"verdict": "CORRECT|PARTIAL|HALLUCINATED",
+                    "corrected_value": "...",
+                    "reason": "..."}}"""</span>
+
+        verdict = <span class="n">self</span>.<span class="fn">_llm_call</span>(reflection_prompt)
+        <span class="k">if</span> verdict[<span class="s">"verdict"</span>] == <span class="s">"HALLUCINATED"</span>:
+            extraction.value = <span class="s">"Not Available"</span>
+            extraction.confidence = <span class="t">0.0</span>
+            extraction.flags.<span class="fn">append</span>(<span class="s">"HALLUCINATION_DETECTED"</span>)
+        <span class="k">elif</span> verdict[<span class="s">"verdict"</span>] == <span class="s">"PARTIAL"</span>:
+            extraction.value = verdict[<span class="s">"corrected_value"</span>]
+            extraction.flags.<span class="fn">append</span>(<span class="s">"SELF_CORRECTED"</span>)
+        <span class="k">return</span> extraction</pre>
+
+    <h3>Keyword Expansion via LLM-Assisted Synonym Generation</h3>
+    <p>A single user-provided field name like "Exclusions" needs to be expanded into a rich synonym set that covers all the ways enterprise Excel files might label the same concept. This expansion happens once at configuration time, not at query time.</p>
+<pre><span class="label">Python — Keyword Expansion</span><span class="k">def</span> <span class="fn">expand_keywords</span>(field_name: <span class="t">str</span>, description: <span class="t">str</span>,
+                      domain_context: <span class="t">str</span> = <span class="s">"enterprise documents"</span>) -> <span class="t">List</span>[<span class="t">str</span>]:
+    <span class="s">"""One-time LLM call to expand the keyword vocabulary for a field."""</span>
+    prompt = f<span class="s">"""Generate 15 alternative labels or synonyms that might appear
+in enterprise Excel files for the field: '{field_name}'
+Context: {description}
+Domain: {domain_context}
+
+Include: abbreviations, partial matches, section headers, code terms.
+Return as JSON array only: ["term1", "term2", ...]"""</span>
+    result = <span class="fn">llm_call</span>(prompt, model=<span class="s">"gpt-4o-mini"</span>)  <span class="c"># Cheap, one-time</span>
+    <span class="k">return</span> json.<span class="fn">loads</span>(result)
+<span class="c"># Example output for "Exclusions" in insurance context:</span>
+<span class="c"># ["Excluded Items", "Not Covered", "Carve-Outs", "Limitations",</span>
+<span class="c">#  "Exceptions", "Excl.", "Coverage Gaps", "Policy Exclusions",</span>
+<span class="c">#  "Excluded Risks", "4.2", "Section Exclusions", "N/C", ...]</span></pre>
+  </div>
+
+  <hr/>
+
+  <!-- SECTION 4: SCALABILITY -->
+  <div class="section" id="scalability">
+    <div class="section-header">
+      <span class="section-num">Section 04</span>
+      <h2 class="section-title">Enterprise Scalability &amp; <span>Performance</span></h2>
+    </div>
+
+    <div id="concurrency">
+      <h3>Concurrency Model — Three-Layer Architecture</h3>
+      <p>The processing pipeline has three distinct computational profiles requiring three different parallelism strategies:</p>
+      <ul>
+        <li><strong>I/O-bound: File reading, LLM API calls</strong> → <code>asyncio</code> with semaphore-controlled concurrency</li>
+        <li><strong>CPU-bound: openpyxl parsing, embedding generation</strong> → <code>multiprocessing</code> / <code>Ray</code> workers</li>
+        <li><strong>Distributed: 10K+ files across multiple machines</strong> → <code>Ray</code> cluster or <code>Dask</code></li>
+      </ul>
+    </div>
+
+<pre><span class="label">Python — Ray Distributed Pipeline</span><span class="k">import</span> ray
+<span class="k">from</span> <span class="t">ray</span> <span class="k">import</span> remote
+<span class="k">import</span> asyncio
+<span class="k">from</span> <span class="t">asyncio</span> <span class="k">import</span> Semaphore
+
+<span class="p">@</span>ray.<span class="fn">remote</span>(num_cpus=<span class="t">2</span>, memory=<span class="t">2000</span> * <span class="t">1024</span> * <span class="t">1024</span>)
+<span class="k">class</span> <span class="t">ExcelWorker</span>:
+    <span class="s">"""One Ray actor per worker node. Handles parse + localize."""</span>
+    <span class="k">def</span> <span class="fn">__init__</span>(<span class="n">self</span>, field_config: <span class="t">FieldConfig</span>):
+        <span class="n">self</span>.parser    = <span class="t">TwoTierExcelParser</span>()
+        <span class="n">self</span>.localizer = <span class="t">SemanticLocalizer</span>()  <span class="c"># Model loaded once per worker</span>
+        <span class="n">self</span>.config    = field_config
+
+    <span class="k">def</span> <span class="fn">process</span>(<span class="n">self</span>, excel_path: <span class="t">str</span>) -> <span class="t">List</span>[<span class="t">ExtractionResult</span>]:
+        <span class="c"># Tier 1: Fast scan all sheets</span>
+        sheet_texts = <span class="n">self</span>.parser.<span class="fn">fast_scan</span>(excel_path)
+        results = []
+        <span class="k">for</span> sheet_name, text <span class="k">in</span> sheet_texts.<span class="fn">items</span>():
+            <span class="c"># Score relevance; skip sheets below threshold</span>
+            score = <span class="fn">keyword_relevance_score</span>(text, <span class="n">self</span>.config.keywords)
+            <span class="k">if</span> score < <span class="t">0.15</span>:
+                results.<span class="fn">append</span>(<span class="t">ExtractionResult</span>(
+                    excel_name=excel_path, sheet_name=sheet_name,
+                    key=<span class="n">self</span>.config.name, value=<span class="s">"Not Available"</span>,
+                    method=<span class="s">"FAST_SCAN_SKIP"</span>
+                ))
+                <span class="k">continue</span>
+            <span class="c"># Tier 2: Deep parse + semantic localize</span>
+            regions = <span class="n">self</span>.parser.<span class="fn">deep_parse</span>(excel_path, sheet_name)
+            candidates = <span class="n">self</span>.localizer.<span class="fn">locate</span>(regions, <span class="n">self</span>.config)
+            results.<span class="fn">append</span>((sheet_name, candidates))
+        <span class="k">return</span> results
+
+<span class="k">async def</span> <span class="fn">llm_extraction_layer</span>(
+        worker_results, field_config: <span class="t">FieldConfig</span>):
+    <span class="s">"""Asyncio layer: batches LLM calls with rate limiting."""</span>
+    sem = <span class="t">Semaphore</span>(<span class="t">50</span>)  <span class="c"># Max 50 concurrent LLM calls</span>
+    prompt_factory = <span class="t">ExtractionPromptFactory</span>()
+
+    <span class="k">async def</span> <span class="fn">extract_one</span>(sheet_name, candidates):
+        <span class="k">async with</span> sem:
+            context = <span class="fn">build_context_window</span>(candidates)
+            prompt = prompt_factory.<span class="fn">build_prompt</span>(field_config, context)
+            <span class="k">return await</span> <span class="fn">async_llm_call</span>(prompt)
+
+    tasks = [<span class="fn">extract_one</span>(s, c) <span class="k">for</span> s, c <span class="k">in</span> worker_results]
+    <span class="k">return await</span> asyncio.<span class="fn">gather</span>(*tasks, return_exceptions=<span class="t">True</span>)
+
+<span class="c"># Orchestrator: distribute 10K files across Ray workers</span>
+<span class="k">def</span> <span class="fn">run_pipeline</span>(excel_paths: <span class="t">List</span>[<span class="t">str</span>], field_config: <span class="t">FieldConfig</span>):
+    ray.<span class="fn">init</span>(address=<span class="s">"auto"</span>)  <span class="c"># Connect to Ray cluster</span>
+    workers = [<span class="t">ExcelWorker</span>.<span class="fn">remote</span>(field_config) <span class="k">for</span> _ <span class="k">in</span> <span class="fn">range</span>(<span class="t">16</span>)]
+
+    <span class="c"># Distribute files across workers in batches of 50</span>
+    futures = []
+    <span class="k">for</span> i, path <span class="k">in</span> <span class="fn">enumerate</span>(excel_paths):
+        worker = workers[i % <span class="fn">len</span>(workers)]
+        futures.<span class="fn">append</span>(worker.<span class="fn">process</span>.<span class="fn">remote</span>(path))
+
+    results = ray.<span class="fn">get</span>(futures)  <span class="c"># Blocks until all complete</span>
+    <span class="k">return</span> <span class="fn">flatten</span>(results)</pre>
+
+    <div id="caching">
+      <h3>Caching Strategy</h3>
+      <p>Three layers of caching dramatically reduce redundant work across runs:</p>
+    </div>
+    <table>
+      <thead><tr><th>Cache Layer</th><th>Key</th><th>TTL</th><th>Storage</th><th>Benefit</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>File Hash Cache</strong></td>
+          <td><code>sha256(file_content)</code></td>
+          <td>Permanent</td>
+          <td>SQLite/Redis</td>
+          <td>Skip unchanged files entirely on re-runs</td>
+        </tr>
+        <tr>
+          <td><strong>Parse Cache</strong></td>
+          <td><code>hash(file)+sheet_name</code></td>
+          <td>Permanent</td>
+          <td>Pickle + disk</td>
+          <td>Avoid re-parsing for multiple field extractions</td>
+        </tr>
+        <tr>
+          <td><strong>Embedding Cache</strong></td>
+          <td><code>hash(cell_text)</code></td>
+          <td>7 days</td>
+          <td>Redis/faiss</td>
+          <td>Don't re-embed identical cell content</td>
+        </tr>
+        <tr>
+          <td><strong>LLM Response Cache</strong></td>
+          <td><code>hash(prompt)</code></td>
+          <td>24h</td>
+          <td>Redis</td>
+          <td>Identical prompts (same chunk) return cached result</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>Performance Benchmarks (Estimated)</h3>
+    <table>
+      <thead><tr><th>Configuration</th><th>10K Files × 5 Sheets</th><th>API Cost Estimate</th></tr></thead>
+      <tbody>
+        <tr><td>Option A, 1 worker, sequential</td><td>~40 hours</td><td>$4,000–$12,000</td></tr>
+        <tr><td>Option B, 16 Ray workers + 50 async LLM</td><td>~45 minutes</td><td>$80–$300</td></tr>
+        <tr><td>Option C, after index (query only)</td><td>~8 minutes</td><td>$5–$30</td></tr>
+        <tr><td>Option E, graph-only (no LLM fallback)</td><td>~6 minutes</td><td>$0</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr/>
+
+  <!-- SECTION 5: EDGE CASES -->
+  <div class="section" id="edge-cases">
+    <div class="section-header">
+      <span class="section-num">Section 05</span>
+      <h2 class="section-title">Edge Cases &amp; <span>Hallucination Mitigation</span></h2>
+    </div>
+
+    <div id="not-available">
+      <h3>The "Not Available" Decision Tree</h3>
+      <p>The most critical reliability requirement: <strong>never fabricate a value that doesn't exist in the source.</strong> The following layered detection strategy ensures "Not Available" is returned with high precision when a field is genuinely absent.</p>
+    </div>
+
+    <div class="arch-diagram">
+Field not found by localizer
+         │
+         ▼
+<span class="hl">[Gate 1]</span> Fast scan keyword score &lt; 0.15 for ALL sheets?
+         │ YES → <span class="hl2">Output: "Not Available" (FAST_SCAN_SKIP)</span>  ← no LLM, cheapest path
+         │ NO  ↓
+<span class="hl">[Gate 2]</span> Semantic similarity score &lt; 0.45 for ALL candidate cells?
+         │ YES → <span class="hl2">Output: "Not Available" (LOW_SIMILARITY)</span>  ← no LLM
+         │ NO  ↓
+<span class="hl">[Gate 3]</span> LLM extraction returns confidence &lt; threshold?
+         │ YES → <span class="hl2">Output: "Not Available" (LOW_CONFIDENCE)</span>
+         │ NO  ↓
+<span class="hl">[Gate 4]</span> Self-reflection pass: verdict == "HALLUCINATED"?
+         │ YES → <span class="hl2">Output: "Not Available" (HALLUCINATION_DETECTED)</span>
+         │ NO  ↓
+         <span class="hl3">Output: Extracted value (HIGH CONFIDENCE)</span>
+    </div>
+
+    <div class="callout danger">
+      <div class="callout-title">Hallucination Risk Factor</div>
+      The highest hallucination risk occurs when a sheet contains cells <em>semantically adjacent</em> to the target field but not actually containing it — e.g., a sheet about "Inclusions" when you're looking for "Exclusions". The multi-gate system catches this: Gate 2's cosine similarity will be moderate but not high, and if it passes through, the self-reflection pass (Gate 4) will identify the mismatch.
+    </div>
+
+    <div id="cross-sheet">
+      <h3>Cross-Sheet Table Detection</h3>
+      <p>Some enterprise Excel patterns split a single logical table across multiple sheets (e.g., "Exclusions Q1", "Exclusions Q2", "Exclusions Q3"). The system detects this pattern and aggregates accordingly.</p>
+    </div>
+
+<pre><span class="label">Python — Cross-Sheet Aggregation</span><span class="k">class</span> <span class="t">CrossSheetAggregator</span>:
+    <span class="k">def</span> <span class="fn">detect_continuation</span>(<span class="n">self</span>, results: <span class="t">List</span>[<span class="t">ExtractionResult</span>]
+                             ) -> <span class="t">List</span>[<span class="t">ExtractionResult</span>]:
+        <span class="s">"""Detect if a field spans multiple sheets and aggregate."""</span>
+        <span class="c"># Group by excel_name + key</span>
+        grouped = <span class="fn">defaultdict</span>(<span class="t">list</span>)
+        <span class="k">for</span> r <span class="k">in</span> results:
+            grouped[(r.excel_name, r.key)].<span class="fn">append</span>(r)
+
+        final = []
+        <span class="k">for</span> (excel, key), sheet_results <span class="k">in</span> grouped.<span class="fn">items</span>():
+            found = [r <span class="k">for</span> r <span class="k">in</span> sheet_results <span class="k">if</span> r.value != <span class="s">"Not Available"</span>]
+            <span class="k">if</span> <span class="fn">len</span>(found) > <span class="t">1</span>:
+                <span class="c"># Multiple sheets have the value — check if they're continuations</span>
+                <span class="k">if</span> <span class="n">self</span>.<span class="fn">_are_continuations</span>(found):
+                    <span class="c"># Merge into a single result; annotate as multi-sheet</span>
+                    merged_value = <span class="s">" | "</span>.<span class="fn">join</span>([r.value <span class="k">for</span> r <span class="k">in</span> found])
+                    sheet_names = <span class="s">", "</span>.<span class="fn">join</span>([r.sheet_name <span class="k">for</span> r <span class="k">in</span> found])
+                    final.<span class="fn">append</span>(<span class="t">ExtractionResult</span>(
+                        excel_name=excel, sheet_name=sheet_names,
+                        key=key, value=merged_value,
+                        flags=[<span class="s">"MULTI_SHEET_AGGREGATED"</span>]
+                    ))
+                <span class="k">else</span>:
+                    final.<span class="fn">extend</span>(found)  <span class="c"># Independent occurrences — keep all</span>
+            <span class="k">else</span>:
+                final.<span class="fn">extend</span>(sheet_results)
+        <span class="k">return</span> final</pre>
+
+    <h3>Large Cell Content — Paragraph Extraction</h3>
+    <p>Some cells contain entire paragraphs of text (insurance policy clauses, legal definitions) stored with Alt+Enter newlines. The parser must detect and correctly extract these multi-line values.</p>
+<pre><span class="label">Python — Large Cell Handler</span><span class="k">def</span> <span class="fn">extract_large_cell_value</span>(cell) -> <span class="t">str</span>:
+    <span class="k">if</span> cell.value <span class="k">is</span> <span class="t">None</span>: <span class="k">return</span> <span class="s">""</span>
+    raw = <span class="t">str</span>(cell.value)
+
+    <span class="c"># Alt+Enter in Excel → \n in openpyxl. Preserve intentional newlines.</span>
+    cleaned = raw.<span class="fn">replace</span>(<span class="s">'\r\n'</span>, <span class="s">'\n'</span>).<span class="fn">replace</span>(<span class="s">'\r'</span>, <span class="s">'\n'</span>)
+
+    <span class="c"># Detect embedded HTML (some Excel exports contain HTML markup)</span>
+    <span class="k">if</span> <span class="s">'&lt;'</span> <span class="k">in</span> cleaned <span class="k">and</span> <span class="s">'&gt;'</span> <span class="k">in</span> cleaned:
+        <span class="k">from</span> <span class="t">html</span> <span class="k">import</span> unescape
+        <span class="k">import</span> re
+        cleaned = <span class="fn">unescape</span>(re.<span class="fn">sub</span>(<span class="s">r'&lt;[^&gt;]+&gt;'</span>, <span class="s">' '</span>, cleaned))
+
+    <span class="c"># Collapse redundant whitespace but preserve intentional blank lines</span>
+    lines = [line.<span class="fn">strip</span>() <span class="k">for</span> line <span class="k">in</span> cleaned.<span class="fn">split</span>(<span class="s">'\n'</span>)]
+    <span class="k">return</span> <span class="s">'\n'</span>.<span class="fn">join</span>(lines).<span class="fn">strip</span>()</pre>
+
+    <h3>Additional Edge Cases</h3>
+    <table>
+      <thead><tr><th>Edge Case</th><th>Detection</th><th>Handling Strategy</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Formula cells (no display value)</strong></td>
+          <td><code>data_only=True</code> in openpyxl</td>
+          <td>Load with <code>data_only=True</code> to get computed values; fallback to formula string if <code>None</code></td>
+        </tr>
+        <tr>
+          <td><strong>Password-protected files</strong></td>
+          <td>Exception on open</td>
+          <td>Catch <code>InvalidFileException</code>; log as <code>PROTECTED_FILE</code>; output <code>Not Available</code> with reason</td>
+        </tr>
+        <tr>
+          <td><strong>Corrupt / non-UTF8 content</strong></td>
+          <td>UnicodeDecodeError</td>
+          <td>Try latin-1 fallback; if still fails, skip cell with <code>ENCODING_ERROR</code> flag</td>
+        </tr>
+        <tr>
+          <td><strong>.xls (legacy format)</strong></td>
+          <td>File extension check</td>
+          <td>Use <code>xlrd</code> or <code>python-calamine</code>; convert to openpyxl-compatible in-memory format</td>
+        </tr>
+        <tr>
+          <td><strong>Key appears in chart / image objects</strong></td>
+          <td>No cell match found</td>
+          <td>Detect embedded images via openpyxl's <code>ws._images</code>; flag as <code>EMBEDDED_OBJECT</code>; optionally pass to OCR (Tesseract/Azure OCR)</td>
+        </tr>
+        <tr>
+          <td><strong>10,000+ row sheets</strong></td>
+          <td>Row count check</td>
+          <td>Use fast scan to find candidate row ranges; only deep-parse those row windows (never parse the whole sheet)</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <hr/>
+
+  <!-- PRODUCTION STACK -->
+  <div class="section" id="production-stack">
+    <div class="section-header">
+      <span class="section-num">Final</span>
+      <h2 class="section-title">Recommended <span>Production Stack</span></h2>
+    </div>
+    <table>
+      <thead><tr><th>Layer</th><th>Component</th><th>Library / Tool</th><th>Rationale</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Fast Scan</strong></td><td>Tier-1 Parser</td><td><code>python-calamine</code></td><td>Rust-native, 10x faster than openpyxl for scan pass</td></tr>
+        <tr><td><strong>Deep Parse</strong></td><td>Tier-2 Parser</td><td><code>openpyxl 3.x</code></td><td>Full spatial + merge metadata access</td></tr>
+        <tr><td><strong>Fuzzy Match</strong></td><td>Keyword Filter</td><td><code>rapidfuzz</code></td><td>10x faster than fuzzywuzzy, Rust-backed C extensions</td></tr>
+        <tr><td><strong>Semantic Search</strong></td><td>Localizer</td><td><code>sentence-transformers</code> + <code>FAISS</code></td><td>MiniLM-L6-v2: 80MB, fast CPU inference, high quality</td></tr>
+        <tr><td><strong>LLM — Primary</strong></td><td>Extractor</td><td><code>claude-haiku-3.5</code> or <code>gpt-4o-mini</code></td><td>Cheapest frontier models with strong instruction-following</td></tr>
+        <tr><td><strong>LLM — Validation</strong></td><td>Self-Refine</td><td>Same as Primary</td><td>Reflection pass uses same model; cost is negligible</td></tr>
+        <tr><td><strong>Orchestration</strong></td><td>Distributed</td><td><code>Ray 2.x</code></td><td>Native Python, elastic scaling, actor model for workers</td></tr>
+        <tr><td><strong>Async I/O</strong></td><td>LLM Concurrency</td><td><code>asyncio</code> + <code>aiohttp</code></td><td>Semaphore-controlled API rate limiting</td></tr>
+        <tr><td><strong>Validation</strong></td><td>Output Schema</td><td><code>pydantic v2</code></td><td>Rust-backed validation; strict JSON schema enforcement</td></tr>
+        <tr><td><strong>Caching</strong></td><td>Multi-layer Cache</td><td><code>Redis</code> + <code>diskcache</code></td><td>Fast in-memory + persistent disk cache</td></tr>
+        <tr><td><strong>DSPy (optional)</strong></td><td>Prompt Optimization</td><td><code>dspy-ai</code></td><td>For long-lived production systems requiring auto-optimization</td></tr>
+        <tr><td><strong>Output</strong></td><td>Final Export</td><td><code>openpyxl</code> + <code>pandas</code></td><td>Write to XLSX with formatting; CSV backup</td></tr>
+        <tr><td><strong>Observability</strong></td><td>Logging</td><td><code>structlog</code> + <code>opentelemetry</code></td><td>Structured logs, trace IDs per file for debugging</td></tr>
+        <tr><td><strong>OCR Fallback</strong></td><td>Image/Scan Excel</td><td><code>pytesseract</code> or Azure OCR</td><td>For scanned-to-Excel files with image-only content</td></tr>
+      </tbody>
+    </table>
+
+    <div id="decision-guide">
+      <h3>Decision Guide — Choosing Your Architecture</h3>
+    </div>
+    <table class="decision-table">
+      <thead><tr><th>Your Situation</th><th>Recommended Option</th></tr></thead>
+      <tbody>
+        <tr><td>Single one-off extraction run, &lt;500 files, budget available</td><td><span class="badge badge-blue">Option A</span></td></tr>
+        <tr><td>Regular extraction runs, 1K–100K files, cost-sensitive</td><td><span class="badge badge-green">Option B (Hybrid)</span></td></tr>
+        <tr><td>Same corpus, many different fields over time</td><td><span class="badge badge-purple">Option C (RAG)</span></td></tr>
+        <tr><td>Production SLA, long-lived system, 6+ months horizon</td><td><span class="badge badge-teal">Option D (DSPy)</span></td></tr>
+        <tr><td>Highly structured forms (consistent layout), zero LLM budget</td><td><span class="badge badge-amber">Option E (Graph)</span></td></tr>
+        <tr><td>Maximum reliability, maximum budget</td><td><span class="badge badge-blue">B + D combined</span> (Hybrid with compiled DSPy extractor)</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout success" style="margin-top:32px">
+      <div class="callout-title">Final Production Recommendation</div>
+      <strong>For most enterprise deployments: start with Option B (Hybrid).</strong> Implement the two-tier parser, the semantic localizer, and the LLM extraction layer with self-reflection. Deploy on Ray for scale. Add Option C (RAG indexing) once the corpus stabilizes and you are querying multiple fields repeatedly. Invest in Option D (DSPy compilation) once you have 100+ labelled examples — the compiled prompts will outperform everything else at marginal cost.
+      <br/><br/>
+      The combination of <strong>B + C + D</strong> — hybrid localization feeding into a RAG-indexed corpus with DSPy-compiled extraction modules — represents the state of the art for this class of problem as of 2025. No competing system will outperform this architecture at enterprise scale.
+    </div>
+  </div>
+
+</main>
+</div>
+
+</body>
+</html>
